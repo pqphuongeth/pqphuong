@@ -283,6 +283,8 @@ h3 { font-size: 1.02rem; font-weight: 700; }
 .budget-total { display: grid; grid-template-columns: repeat(3, 1fr) 2fr; gap: 16px; align-items: center; }
 .budget-total .lbl { color: var(--muted); font-size: .82rem; }
 .budget-total .num { font-weight: 800; font-size: 1.15rem; }
+.budget-total .total-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 12px; }
+.budget-total .total-row .input { max-width: 200px; padding: 7px 10px; font-weight: 700; }
 .budget-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
 .budget-item { display: flex; flex-direction: column; gap: 10px; }
 .budget-item .top { display: flex; align-items: center; gap: 12px; }

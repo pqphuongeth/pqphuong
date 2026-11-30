@@ -210,9 +210,39 @@ def checks(tx, forecast, debts, budgets, day, a):
     if budgets:
         m = flows(tx, day.replace(day=1).isoformat(), today)
         for c, lim in budgets.items():
+            if c == TOTAL_KEY: continue
             sp = m['by_exp'].get(c, 0)
             if lim and sp > lim: out.append(f"Vượt hạn mức {cat_name(c)}: đã chi {vnd(sp)} / {vnd(lim)}.")
+        b = total_budget(tx, budgets, day)
+        if b and b['spent'] > b['limit']:
+            out.append(f"Tổng chi tháng {day.month} đã vượt hạn mức tổng {vnd(b['spent'] - b['limit'])} ({vnd(b['spent'])} / {vnd(b['limit'])}).")
+        elif b and b['spent'] >= .8 * b['limit']:
+            out.append(f"Tổng chi tháng {day.month} đã dùng {b['pct']:.0f}% hạn mức tổng, còn {vnd(b['left'])} cho {b['days_left']} ngày.")
     return out
+
+
+TOTAL_KEY = '_total'   # hạn mức tổng chi tiêu / tháng (meta.budgets._total), áp cho toàn bộ chi tiêu
+
+
+def total_budget(tx, budgets, day):
+    """Tình trạng hạn mức tổng của tháng chứa `day`, tính từ ngày 1 tới `day`."""
+    lim = (budgets or {}).get(TOTAL_KEY) or 0
+    if not lim: return None
+    a = day.replace(day=1); end = (a.replace(day=28) + datetime.timedelta(days=4)).replace(day=1) - datetime.timedelta(days=1)
+    spent = flows(tx, a.isoformat(), day.isoformat())['expense']
+    days_left = (end - day).days   # số ngày còn lại sau ngày chốt
+    left = lim - spent
+    return dict(limit=lim, spent=spent, left=left, pct=spent / lim * 100, days_left=days_left, month=day.month,
+                per_day=left / days_left if days_left and left > 0 else 0, end=end)
+
+
+def budget_line(tx, budgets, day):
+    b = total_budget(tx, budgets, day)
+    if not b: return None
+    s = f"🎯 Hạn mức tổng tháng {b['month']}: đã chi {vnd(b['spent'])} / {vnd(b['limit'])} ({b['pct']:.0f}%)"
+    if b['left'] < 0: return s + f" · ĐÃ VƯỢT {vnd(-b['left'])}"
+    s += f" · còn {vnd(b['left'])}"
+    return s + (f", được chi TB {vnd(b['per_day'])}/ngày cho {b['days_left']} ngày còn lại" if b['days_left'] else '')
 
 
 # ---------------- Văn bản gửi điện thoại ----------------
@@ -254,6 +284,8 @@ def text_day(tx, forecast, debts, budgets, day):
         for x in ls:
             if any(t.get('loan') == x['id'] for t in rep): L.append(f"  • {x['name']}: còn {vnd(x['remaining'])}")
     L.append(f"📅 Tháng {day.month}: thu {tr(m['income'])} · chi {tr(m['expense'])} · TB {tr(m['expense'] / day.day)}/ngày")
+    bl = budget_line(tx, budgets, day)
+    if bl: L.append(bl)
     soon_to = (day + datetime.timedelta(days=3)).isoformat()
     for x in comm_status(tx, s):
         exp = COMMS.get(x['id'], {}).get('expected')
@@ -274,6 +306,8 @@ def text_period(mode, tx, forecast, debts, budgets, day, url=None):
     L.append(f"   TB {vnd(r['expense'] / days)}/ngày · tiết kiệm {pct(r['saving'] / r['income']) if r['income'] else '—'}")
     top = sorted(r['by_exp'].items(), key=lambda kv: -kv[1])[:3]
     if top: L.append('   Chi nhiều nhất: ' + ', '.join(f"{cat_name(c)} {tr(v)}" for c, v in top))
+    bl = budget_line(tx, budgets, b)
+    if bl: L.append(bl)
     if r['repay']: L.append(f"🏦 Trả nợ: {vnd(r['repay'])}{delta(r['repay'], p['repay'])} (không tính chi tiêu)")
     if r['inv_in'] or r['inv_out']: L.append(f"📊 Đầu tư: rót {tr(r['inv_in'])} · rút {tr(r['inv_out'])}")
     L.append(f"💰 Tổng tài sản {vnd(pos['assets'])} · tiền mặt {vnd(pos['cash'])}")
@@ -337,6 +371,11 @@ def page(mode, tx, forecast, debts, budgets, notes, day, css):
         pts.append(f"Thu nhập <b>{vnd(r['income'])}</b>, chi tiêu <b>{vnd(r['expense'])}</b>"
                    + (f", giữ lại được <b>{pct(save_rate)}</b> thu nhập." if save_rate is not None else '.')
                    + (f" Khoản chi lớn nhất là {e(cat_name(top))} ({vnd(r['by_exp'][top])})." if top else ''))
+    tb = total_budget(tx, budgets, b)
+    if tb:
+        pts.append(f"Hạn mức tổng chi tiêu tháng {tb['month']}: đã chi <b>{vnd(tb['spent'])}</b> / {vnd(tb['limit'])} ({tb['pct']:.0f}%)"
+                   + (f" – <b class=neg>đã vượt {vnd(-tb['left'])}</b>." if tb['left'] < 0 else
+                      f", còn <b>{vnd(tb['left'])}</b>" + (f" (bình quân {vnd(tb['per_day'])}/ngày cho {tb['days_left']} ngày còn lại)." if tb['days_left'] else '.')))
     moves = []
     if r['repay']: moves.append(f"trả nợ {vnd(r['repay'])}")
     if r['invest'] > 0: moves.append(f"rót đầu tư ròng {vnd(r['invest'])}")
@@ -381,6 +420,15 @@ def page(mode, tx, forecast, debts, budgets, notes, day, css):
         + (f'<td class="r muted">{num(budgets[c]) if budgets.get(c) else ""}</td>' if has_budget else '') + '</tr>'
         for i, (c, v) in enumerate(exp_sorted, 1))
     top3 = sum(v for _, v in exp_sorted[:3])
+    budget_card = ''
+    if tb:
+        cls = 'neg' if tb['left'] < 0 else ('due' if tb['pct'] >= 80 else 'pos')
+        budget_card = (f'<div class="card budget"><div class="b-head"><b>Hạn mức tổng chi tiêu tháng {tb["month"]}</b>'
+                       f'<span class="num {cls}">{vnd(tb["spent"])} / {vnd(tb["limit"])} · {tb["pct"]:.0f}%</span></div>'
+                       f'{bar(tb["spent"], tb["limit"], "neg" if tb["left"] < 0 else ("rep" if tb["pct"] >= 80 else "pos"))}'
+                       f'<span class="muted small">' + (f'Đã vượt {vnd(-tb["left"])}.' if tb['left'] < 0 else
+                       f'Còn được chi {vnd(tb["left"])}' + (f' · bình quân {vnd(tb["per_day"])}/ngày cho {tb["days_left"]} ngày còn lại' if tb['days_left'] else '') + '.')
+                       + f' Tính từ 01/{tb["month"]:02d} tới {dmy(b)}.</span></div>')
 
     # ---- 3. Tài sản và nợ ----
     port_rows = ''.join(f'<tr class="sub"><td>{e(cat_name(c))}</td><td class="r num">{num(v)}</td></tr>'
@@ -472,7 +520,7 @@ def page(mode, tx, forecast, debts, budgets, notes, day, css):
     <tbody>{inc_rows}</tbody><tfoot><tr><td>Tổng thu nhập</td><td class="r num">{num(r['income'])}</td><td></td></tr></tfoot></table>{rep_block}</div>
 </div>''', 'Vốn có sẵn, đầu tư và trả nợ làm tiền mặt thay đổi nhưng không tính là thu nhập hay chi tiêu.', True))
     if exp_sorted:
-        out.append(sec(2, 'Chi tiêu theo hạng mục', f'''<div class="card"><table class="t">
+        out.append(sec(2, 'Chi tiêu theo hạng mục', budget_card + f'''<div class="card"><table class="t">
   <thead><tr><th>#</th><th>Hạng mục</th><th class="r">Số khoản</th><th class="r">Số tiền</th><th class="r">Tỷ trọng</th><th></th>{'<th class="r">Hạn mức</th>' if has_budget else ''}</tr></thead>
   <tbody>{exp_rows}</tbody>
   <tfoot><tr><td></td><td>Tổng chi tiêu</td><td class="r">{sum(cnt.values())}</td><td class="r num">{num(r['expense'])}</td><td class="r">100%</td><td></td>{'<td></td>' if has_budget else ''}</tr></tfoot></table></div>''',

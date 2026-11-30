@@ -92,6 +92,11 @@ table.t { width: 100%; border-collapse: collapse; font-size: .88rem; }
 .bar.pos i { background: var(--pos); } .bar.neg i { background: var(--neg); } .bar.inv i { background: var(--inv); } .bar.rep i { background: var(--rep); }
 td .bar { margin-top: 5px; }
 
+/* Hạn mức tổng */
+.card.budget { display: flex; flex-direction: column; gap: 8px; }
+.b-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.card.budget .bar { height: 10px; }
+
 /* Phương trình tài sản ròng */
 .equation { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .equation div { display: flex; flex-direction: column; gap: 2px; flex: 1 1 180px; }

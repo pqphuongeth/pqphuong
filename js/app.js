@@ -46,6 +46,7 @@
     { id: 'thuetncn',  name: 'Thuế TNCN',                           icon: '🧾', color: '#eab308' },
     { id: 'chikhac',   name: 'Chi phí khác',                        icon: '🗂️', color: '#94a3b8' },
   ];
+  const TOTAL_KEY = '_total';   // hạn mức tổng chi tiêu / tháng, lưu chung trong budgets
   const INVEST_CATS = [
     { id: 'chungkhoan',  name: 'Chứng khoán / Cổ phiếu', icon: '📊', color: '#2563eb' },
     { id: 'quy',         name: 'Cryptos',                icon: '🪙', color: '#0891b2' },
@@ -444,6 +445,10 @@
       .map(c => ({ c, spent: cur.byCat[c.id] || 0, limit: state.budgets[c.id] }))
       .map(x => ({ ...x, p: x.spent / x.limit * 100 }))
       .sort((a, b) => b.p - a.p);
+    if (state.budgets[TOTAL_KEY]) {   // hạn mức tổng luôn đứng đầu; tính theo tháng hiện tại như các dòng khác
+      const lim = state.budgets[TOTAL_KEY];
+      alerts.unshift({ c: { name: 'Tổng chi tiêu tháng', icon: '🎯', color: '#6366f1' }, spent: cur.expense, limit: lim, p: cur.expense / lim * 100 });
+    }
     if (!alerts.length) {
       $('#dbBudgetAlerts').innerHTML = `<div class="empty"><div class="big">🎯</div>Bạn chưa đặt hạn mức chi tiêu.<br><button class="btn btn-ghost btn-sm" style="margin-top:10px" data-goto="budgets">Đặt ngân sách ngay</button></div>`;
     } else {
@@ -599,16 +604,27 @@
     const s = bAnchor, e = new Date(s.getFullYear(), s.getMonth() + 1, 0);
     $('#bLabel').textContent = `Tháng ${s.getMonth() + 1}/${s.getFullYear()}`;
     const r = sumRange(keyOf(s), keyOf(e));
-    const totalLimit = EXPENSE_CATS.reduce((a, c) => a + (state.budgets[c.id] || 0), 0);
-    const budgetedSpent = EXPENSE_CATS.reduce((a, c) => a + (state.budgets[c.id] ? (r.byCat[c.id] || 0) : 0), 0);
+    // Hạn mức tổng (budgets._total) áp cho TOÀN BỘ chi tiêu trong tháng; nếu chưa đặt thì cộng hạn mức các hạng mục
+    const catSum = EXPENSE_CATS.reduce((a, c) => a + (state.budgets[c.id] || 0), 0);
+    const overall = state.budgets[TOTAL_KEY] || 0;
+    const totalLimit = overall || catSum;
+    const budgetedSpent = overall ? r.expense : EXPENSE_CATS.reduce((a, c) => a + (state.budgets[c.id] ? (r.byCat[c.id] || 0) : 0), 0);
     const p = totalLimit ? budgetedSpent / totalLimit * 100 : 0;
     const st = budgetStatus(p);
+    const dIn = Math.round((e - s) / 864e5) + 1, td = today();
+    const isCur = td >= s && td <= e, left = isCur ? Math.round((e - td) / 864e5) + 1 : 0;
+    const perDay = overall && isCur && totalLimit > budgetedSpent ? (totalLimit - budgetedSpent) / left : 0;
     $('#bTotal').innerHTML = `
-      <div><div class="lbl">Tổng hạn mức</div><div class="num">${money(totalLimit)}</div></div>
-      <div><div class="lbl">Đã chi (có hạn mức)</div><div class="num expense-text">${money(budgetedSpent)}</div></div>
+      <div><div class="lbl">${overall ? 'Hạn mức tổng / tháng' : 'Tổng hạn mức'}</div><div class="num">${money(totalLimit)}</div></div>
+      <div><div class="lbl">${overall ? 'Đã chi trong tháng' : 'Đã chi (có hạn mức)'}</div><div class="num expense-text">${money(budgetedSpent)}</div></div>
       <div><div class="lbl">Còn được chi</div><div class="num ${totalLimit - budgetedSpent < 0 ? 'expense-text' : 'income-text'}">${money(totalLimit - budgetedSpent)}</div></div>
-      <div>${totalLimit ? `<div style="display:flex;justify-content:space-between" class="small"><span class="muted">Tổng chi cả tháng: <b>${money(r.expense)}</b></span><span class="badge ${st.cls}">${st.text}</span></div>
-        <div class="bar thick"><i style="width:${Math.min(p, 100)}%;background:${st.color}"></i></div>` : '<span class="muted small">Nhập hạn mức ở các thẻ bên dưới để bắt đầu kiểm soát chi tiêu.</span>'}</div>`;
+      <div>${totalLimit ? `<div style="display:flex;justify-content:space-between;gap:8px" class="small"><span class="muted">${overall
+          ? (perDay ? `Còn ${left} ngày · được chi TB <b>${money(perDay)}</b>/ngày` : `Định mức TB ${money(totalLimit / dIn)}/ngày`)
+          : `Tổng chi cả tháng: <b>${money(r.expense)}</b>`}</span><span class="badge ${st.cls}">${st.text}</span></div>
+        <div class="bar thick"><i style="width:${Math.min(p, 100)}%;background:${st.color}"></i></div>` : '<span class="muted small">Đặt hạn mức tổng bên dưới, hoặc hạn mức từng hạng mục ở các thẻ phía dưới.</span>'}</div>
+      <div class="limit-row total-row"><span class="small" style="white-space:nowrap"><b>Hạn mức tổng chi tiêu / tháng:</b></span>
+        <input class="input budget-input" data-cat="${TOTAL_KEY}" inputmode="numeric" placeholder="Không giới hạn" value="${overall ? nf.format(overall) : ''}" />
+        ${overall && catSum ? `<span class="muted small">Hạn mức các hạng mục cộng lại: ${money(catSum)}</span>` : ''}</div>`;
 
     $('#bList').innerHTML = EXPENSE_CATS.map(c => {
       const limit = state.budgets[c.id] || 0, spent = r.byCat[c.id] || 0;
@@ -1242,13 +1258,14 @@
     if (sheetIds.includes('budget')) {
       const rows = [['Tháng', 'Hạng mục', 'Hạn mức (₫)', 'Đã chi (₫)', 'Còn lại (₫)', '% đã dùng', 'Trạng thái']];
       const limited = EXPENSE_CATS.filter(c => state.budgets[c.id] > 0);
+      if (state.budgets[TOTAL_KEY]) limited.unshift({ id: TOTAL_KEY, name: 'TỔNG CHI TIÊU (hạn mức tổng)' });
       if (!limited.length) rows.push(['Chưa đặt hạn mức chi tiêu cho hạng mục nào.']);
       for (const mk of months) {
         const [a, b] = monthRange(mk);
         if (a > keyOf(today())) continue; // tháng chưa tới thì chưa có gì để so với hạn mức
         const x = sumRange(a, b);
         for (const c of limited) {
-          const lim = state.budgets[c.id], sp = x.byCat[c.id] || 0, p = sp / lim, row = rows.length + 1;
+          const lim = state.budgets[c.id], sp = c.id === TOTAL_KEY ? x.expense : (x.byCat[c.id] || 0), p = sp / lim, row = rows.length + 1;
           rows.push([mLabel(mk), c.name, xm(lim), xm(sp), { t: 'n', v: lim - sp, f: `C${row}-D${row}`, z: MONEY_FMT },
             { t: 'n', v: p, f: `IF(C${row}=0,0,D${row}/C${row})`, z: '0%' }, p > 1 ? 'Vượt hạn mức' : p >= .8 ? 'Sắp hết' : 'Trong hạn mức']);
         }
@@ -1447,13 +1464,22 @@
     if (data.loan) { const l = { id: data.loan, ...state.loans[data.loan] }; setTimeout(() => toast(`🏦 Dư nợ "${loanName(l)}" còn ${money(loanInfo(l).remaining)}`), 2400); }
   }
   function checkBudgetAfterSave(t) {
-    const limit = state.budgets[t.cat];
-    if (!limit) return;
     const d = parseKey(t.date);
-    const spent = sumRange(keyOf(new Date(d.getFullYear(), d.getMonth(), 1)), keyOf(new Date(d.getFullYear(), d.getMonth() + 1, 0))).byCat[t.cat] || 0;
-    const p = spent / limit * 100;
-    if (p > 100) setTimeout(() => toast(`⚠️ ${catOf(t.cat).name}: đã vượt hạn mức ${money(spent - limit)}!`), 2500);
-    else if (p >= 80) setTimeout(() => toast(`🔔 ${catOf(t.cat).name}: đã dùng ${p.toFixed(0)}% hạn mức tháng`), 2500);
+    const m = sumRange(keyOf(new Date(d.getFullYear(), d.getMonth(), 1)), keyOf(new Date(d.getFullYear(), d.getMonth() + 1, 0)));
+    const msgs = [];
+    const all = state.budgets[TOTAL_KEY];
+    if (all) {
+      const p = m.expense / all * 100;
+      if (p > 100) msgs.push(`⚠️ Tổng chi tháng đã vượt hạn mức ${money(m.expense - all)}!`);
+      else if (p >= 80) msgs.push(`🔔 Tổng chi tháng đã dùng ${p.toFixed(0)}% hạn mức (${money(m.expense)} / ${money(all)})`);
+    }
+    const limit = state.budgets[t.cat];
+    if (limit) {
+      const spent = m.byCat[t.cat] || 0, p = spent / limit * 100;
+      if (p > 100) msgs.push(`⚠️ ${catOf(t.cat).name}: đã vượt hạn mức ${money(spent - limit)}!`);
+      else if (p >= 80) msgs.push(`🔔 ${catOf(t.cat).name}: đã dùng ${p.toFixed(0)}% hạn mức tháng`);
+    }
+    msgs.forEach((x, i) => setTimeout(() => toast(x), 2500 + i * 2600));
   }
   function askConfirm(message, okLabel = 'Đồng ý') {
     return new Promise(resolve => {
@@ -1545,16 +1571,18 @@
     // Ngân sách
     $('#bPrev').addEventListener('click', () => { bAnchor = new Date(bAnchor.getFullYear(), bAnchor.getMonth() - 1, 1); renderBudgets(); });
     $('#bNext').addEventListener('click', () => { bAnchor = new Date(bAnchor.getFullYear(), bAnchor.getMonth() + 1, 1); renderBudgets(); });
-    $('#bList').addEventListener('input', e => {
-      if (!e.target.classList.contains('budget-input')) return;
-      const v = parseAmount(e.target.value); e.target.value = v ? nf.format(v) : '';
-    });
-    $('#bList').addEventListener('change', e => {
-      if (!e.target.classList.contains('budget-input')) return;
-      const v = parseAmount(e.target.value);
-      if (v) state.budgets[e.target.dataset.cat] = v; else delete state.budgets[e.target.dataset.cat];
-      save(); renderBudgets(); toast('💾 Đã lưu hạn mức ' + catOf(e.target.dataset.cat).name);
-    });
+    for (const box of ['#bList', '#bTotal']) {
+      $(box).addEventListener('input', e => {
+        if (!e.target.classList.contains('budget-input')) return;
+        const v = parseAmount(e.target.value); e.target.value = v ? nf.format(v) : '';
+      });
+      $(box).addEventListener('change', e => {
+        if (!e.target.classList.contains('budget-input')) return;
+        const k = e.target.dataset.cat, v = parseAmount(e.target.value);
+        if (v) state.budgets[k] = v; else delete state.budgets[k];
+        save(); renderBudgets(); toast('💾 Đã lưu ' + (k === TOTAL_KEY ? 'hạn mức tổng chi tiêu' : 'hạn mức ' + catOf(k).name));
+      });
+    }
 
     // Cài đặt
     $('#themeToggle').addEventListener('click', () => {
@@ -1585,7 +1613,7 @@
           e.target.value = '';
           if (!await askConfirm(`Khôi phục ${valid.length} giao dịch? Dữ liệu hiện tại sẽ bị thay thế.`, 'Khôi phục')) return;
           state.transactions = valid;
-          state.budgets = d.budgets && typeof d.budgets === 'object' ? Object.fromEntries(Object.entries(d.budgets).filter(([k, v]) => CAT_MAP[k] && Number(v) > 0).map(([k, v]) => [k, Number(v)])) : {};
+          state.budgets = d.budgets && typeof d.budgets === 'object' ? Object.fromEntries(Object.entries(d.budgets).filter(([k, v]) => (CAT_MAP[k] || k === TOTAL_KEY) && Number(v) > 0).map(([k, v]) => [k, Number(v)])) : {};
           if (d.catNotes && typeof d.catNotes === 'object') state.catNotes = Object.fromEntries(Object.entries(d.catNotes).filter(([k, v]) => CAT_MAP[k] && typeof v === 'string').map(([k, v]) => [k, v.slice(0, 200)]));
           state.commissions = {};
           if (d.commissions && typeof d.commissions === 'object') for (const [id, c] of Object.entries(d.commissions)) {
