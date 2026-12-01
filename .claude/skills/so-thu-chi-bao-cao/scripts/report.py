@@ -291,7 +291,17 @@ def text_day(tx, forecast, debts, budgets, day):
         exp = COMMS.get(x['id'], {}).get('expected')
         if x['remaining'] and exp and s < exp <= soon_to: L.append(f"⏰ Dự kiến nhận {dm(exp)}: hoa hồng {x['code']} {vnd(x['remaining'])}")
     for c in checks(tx, forecast, debts, budgets, day, day)[:3]: L.append('⚠️ ' + c)
+    # Nhắc cập nhật: những ngày trong 7 ngày qua chưa ghi khoản chi nào, và lời nhắc ghi nốt hôm nay
+    had = {t['date'] for t in tx if t['type'] == 'expense'}
+    first = min([t['date'] for t in tx] or [s])   # không nhắc những ngày trước khi bắt đầu dùng app
+    last7 = [day - datetime.timedelta(days=k) for k in range(7, 0, -1)]   # 7 ngày gần nhất trước hôm nay
+    miss = [d for d in last7 if d.isoformat() >= first and d.isoformat() not in had]
+    if miss: L.append(f"📌 7 ngày qua chưa có khoản chi nào ngày {', '.join(dm(d) for d in miss)} – kiểm tra xem có quên ghi không.")
+    L.append(f"📝 Nhắc: ghi nốt các khoản thu chi hôm nay vào app trước khi đi ngủ → {APP_URL}")
     return '\n'.join(L)
+
+
+APP_URL = 'https://claude.ai/artifact/YPEaxxGv9QGhkTQpNn5aUT'
 
 
 def text_period(mode, tx, forecast, debts, budgets, day, url=None):

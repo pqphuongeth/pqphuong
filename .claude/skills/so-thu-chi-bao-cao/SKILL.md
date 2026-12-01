@@ -42,7 +42,7 @@ node scripts/html_to_pdf.js bao-cao.html bao-cao.pdf      # khi cần file PDF
 ```
 
 - `--date` là ngày chốt số liệu theo giờ Việt Nam (UTC+7). Bỏ trống thì script tự lấy hôm nay giờ Việt Nam. Tác vụ lịch luôn dùng mặc định này.
-- `day`: thu nhập trong ngày, dòng vốn, tổng chi và **từng khoản chi**, các khoản trả nợ, tiền mặt hiện có, hoa hồng dự kiến nhận trong 3 ngày, dư nợ còn phải trả.
+- `day`: thu nhập trong ngày, dòng vốn, tổng chi và **từng khoản chi**, các khoản trả nợ, tiền mặt hiện có, hạn mức tổng tháng, hoa hồng dự kiến nhận trong 3 ngày, dư nợ còn phải trả; cuối bản tóm tắt có dòng 📌 (ngày nào trong 7 ngày qua chưa ghi khoản chi) và dòng 📝 nhắc cập nhật số liệu kèm link app.
 - `week`: thứ Hai tới ngày chốt, so với cùng kỳ tuần trước, hoa hồng dự kiến nhận trong 14 ngày.
 - `month`: ngày 1 tới ngày chốt, so với cùng số ngày tháng trước.
 - `--text` là bản tóm tắt ngắn để gửi điện thoại; `--html` là trang báo cáo đầy đủ (không có `<html>/<head>`, đăng thẳng lên Artifact được).
@@ -62,7 +62,7 @@ Script tự liệt kê các điểm cần xem lại (phần "Cần xem lại tro
 
 ## Bước 3: Gửi kết quả
 
-**Tổng hợp thu chi hằng ngày (tác vụ lịch 21h):** chạy `--mode day --text`. Câu trả lời cuối cùng chính là nội dung thông báo gửi lên điện thoại, nên trả lời **đúng bản tóm tắt** script in ra (có thể sửa câu chữ cho tự nhiên, giữ nguyên mọi con số), không thêm lời dẫn, không hỏi lại. Không cần đăng trang web hay tạo PDF.
+**Tổng hợp thu chi và nhắc cập nhật hằng ngày (tác vụ lịch 21h):** chạy `--mode day --text`. Câu trả lời cuối cùng chính là nội dung thông báo gửi lên điện thoại, nên trả lời **đúng bản tóm tắt** script in ra (có thể sửa câu chữ cho tự nhiên, giữ nguyên mọi con số), không thêm lời dẫn, không hỏi lại. Không cần đăng trang web hay tạo PDF.
 
 **Báo cáo tuần (tác vụ lịch Chủ nhật):**
 1. Chạy `--mode week --text --html`, kèm `--title-url https://claude.ai/artifact/TPEk32ph9KqzEhSC4ydXNS`.
