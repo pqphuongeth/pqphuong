@@ -29,6 +29,7 @@
     { id: 'vienthong', name: 'Điện thoại',                          icon: '📱', color: '#3b82f6' },
     { id: 'anuong',    name: 'Ăn uống & cà phê',                    icon: '🍜', color: '#f97316', desc: 'Ăn uống và cà phê hằng ngày' },
     { id: 'anuonggd',  name: 'Ăn uống gia đình',                    icon: '🍲', color: '#fb923c', desc: 'Bữa ăn chung của cả gia đình' },
+    { id: 'anvat',     name: 'Ăn vặt',                              icon: '🍰', color: '#fdba74', desc: 'Trái cây, bánh…' },
     { id: 'tiepkhach', name: 'Tiếp khách',                          icon: '🥂', color: '#ea580c' },
     { id: 'hieuhi',    name: 'Chi phí quà tặng, biếu khách hàng',   icon: '🎁', color: '#d946ef' },
     { id: 'muasam',    name: 'Mua sắm cá nhân',                     icon: '🛍️', color: '#ec4899' },

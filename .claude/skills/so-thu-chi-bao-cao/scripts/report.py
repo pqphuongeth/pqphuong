@@ -28,7 +28,7 @@ INCOME = {'luong': 'Lương', 'thuong': 'Thưởng', 'kinhdoanh': 'Kinh doanh', 
           'hoahong': 'Hoa hồng từ bán hàng', 'hhquanly': 'Hoa hồng quản lý', 'quatang': 'Được tặng / Lì xì', 'thukhac': 'Thu nhập khác'}
 CAPITAL = {'vonsan': 'Vốn có sẵn / Số dư đầu kỳ'}
 EXPENSE = {'nhao': 'Nhà ở / Thuê nhà', 'concai': 'Gia đình', 'bome': 'Bố mẹ', 'dilai': 'Xăng xe ô tô', 'phixe': 'Phí xe ô tô',
-           'vienthong': 'Điện thoại', 'anuong': 'Ăn uống & cà phê', 'anuonggd': 'Ăn uống gia đình', 'tiepkhach': 'Tiếp khách',
+           'vienthong': 'Điện thoại', 'anuong': 'Ăn uống & cà phê', 'anuonggd': 'Ăn uống gia đình', 'anvat': 'Ăn vặt', 'tiepkhach': 'Tiếp khách',
            'hieuhi': 'Chi phí quà tặng, biếu khách hàng', 'muasam': 'Mua sắm cá nhân', 'muachocon': 'Mua sắm cho con',
            'tmdt': 'Mua hàng TMĐT cá nhân', 'yte': 'Sức khỏe / Y tế', 'giaoduc': 'Giáo dục / Học tập',
            'giaitri': 'Giải trí / Du lịch', 'lamdep': 'Thể thao', 'vesinh': 'Vệ sinh cá nhân', 'phanmem': 'Phần mềm / App',

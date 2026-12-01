@@ -23,8 +23,8 @@ Lương · Thưởng · Kinh doanh · Lãi đầu tư / Cổ tức · Lãi tiế
 
 Ngoài ra có mục **Vốn có sẵn / Số dư đầu kỳ** (khi nhập khoản thu) cho tiền có từ trước khi dùng app: cộng vào tiền mặt và tài sản nhưng không tính là thu nhập, nên không làm sai tỷ lệ tiết kiệm.
 
-### 24 khoản chi tiêu
-Nhà ở / Thuê nhà · Gia đình · Bố mẹ · Xăng xe ô tô · Phí xe ô tô · Điện thoại · Ăn uống & cà phê (ăn uống và cà phê hằng ngày) · Ăn uống gia đình · Tiếp khách · Chi phí quà tặng, biếu khách hàng · Mua sắm cá nhân · Mua sắm cho con (đồ chơi, quần áo, đồ dùng học tập…) · Mua hàng TMĐT cá nhân · Sức khỏe / Y tế · Giáo dục / Học tập · Giải trí / Du lịch · Thể thao · Vệ sinh cá nhân (cắt tóc, gội đầu) · Phần mềm / App · Bảo hiểm · Trả nợ (gốc / lãi) · Trả tiền mua BĐS · Thuế TNCN · Chi phí khác
+### 25 khoản chi tiêu
+Nhà ở / Thuê nhà · Gia đình · Bố mẹ · Xăng xe ô tô · Phí xe ô tô · Điện thoại · Ăn uống & cà phê (ăn uống và cà phê hằng ngày) · Ăn uống gia đình · Ăn vặt (trái cây, bánh…) · Tiếp khách · Chi phí quà tặng, biếu khách hàng · Mua sắm cá nhân · Mua sắm cho con (đồ chơi, quần áo, đồ dùng học tập…) · Mua hàng TMĐT cá nhân · Sức khỏe / Y tế · Giáo dục / Học tập · Giải trí / Du lịch · Thể thao · Vệ sinh cá nhân (cắt tóc, gội đầu) · Phần mềm / App · Bảo hiểm · Trả nợ (gốc / lãi) · Trả tiền mua BĐS · Thuế TNCN · Chi phí khác
 
 ### 5 khoản trả nợ
 Trả nợ ngân hàng (gốc) · Trả lãi vay · Thẻ tín dụng / Trả góp · Trả nợ cá nhân / người thân · Trả nợ khác
