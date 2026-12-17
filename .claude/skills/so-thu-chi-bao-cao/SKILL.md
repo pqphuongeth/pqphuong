@@ -41,6 +41,13 @@ python3 scripts/report.py --data <out_dir>/data/users/me --mode day|week|month \
 node scripts/html_to_pdf.js bao-cao.html bao-cao.pdf      # khi cần file PDF
 ```
 
+Báo cáo riêng về **dòng tiền hoa hồng** (khi người dùng hỏi thống kê / file PDF hoa hồng): tổng quan, theo nhóm, cần thu ngay, mốc thanh toán kế tiếp, chi tiết từng căn, các khoản đã nhận.
+
+```
+python3 scripts/comm_report.py --data <out_dir>/data/users/me --html hoa-hong.html
+node scripts/html_to_pdf.js hoa-hong.html hoa-hong.pdf
+```
+
 - `--date` là ngày chốt số liệu theo giờ Việt Nam (UTC+7). Bỏ trống thì script tự lấy hôm nay giờ Việt Nam. Tác vụ lịch luôn dùng mặc định này.
 - `day`: thu nhập trong ngày, dòng vốn, tổng chi và **từng khoản chi**, các khoản trả nợ, tiền mặt hiện có, hạn mức tổng tháng, hoa hồng dự kiến nhận trong 3 ngày, dư nợ còn phải trả; cuối bản tóm tắt có dòng 📌 (ngày nào trong 7 ngày qua chưa ghi khoản chi) và dòng 📝 nhắc cập nhật số liệu kèm link app.
 - `week`: thứ Hai tới ngày chốt, so với cùng kỳ tuần trước, hoa hồng dự kiến nhận trong 14 ngày.
