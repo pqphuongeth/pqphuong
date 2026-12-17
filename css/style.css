@@ -93,6 +93,7 @@ h3 { font-size: 1.02rem; font-weight: 700; }
 .repay-text { color: var(--repay); }
 .tag { font-size: .7rem; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: var(--invest-soft); color: var(--invest); vertical-align: middle; }
 .tag.out { background: var(--warn-soft); color: var(--warn); }
+.tag.loss { background: var(--expense-soft); color: var(--expense); }
 
 /* ---------- Layout ---------- */
 .app { display: flex; min-height: 100vh; }
@@ -424,6 +425,7 @@ h3 { font-size: 1.02rem; font-weight: 700; }
 .dir-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .dir-toggle button { border: 2px solid var(--border); background: var(--surface); border-radius: 12px; padding: 8px 10px; cursor: pointer; font-weight: 700; text-align: left; line-height: 1.3; }
 .dir-toggle button small { display: block; font-weight: 500; color: var(--muted); font-size: .74rem; }
+.dir-toggle button[data-dir="loss"] { grid-column: 1 / -1; }
 .dir-toggle button.active { border-color: var(--invest); background: var(--invest-soft); color: var(--invest); }
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field > span { font-weight: 600; font-size: .88rem; color: var(--muted); }

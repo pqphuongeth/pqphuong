@@ -25,7 +25,7 @@ Các file nằm ở `<out_dir>/data/users/me/`:
 
 | Tài liệu | Nội dung |
 |---|---|
-| `m-YYYY-MM` | `{tx: [...]}` giao dịch của tháng: `type` income/expense/invest/repay, `cat`, `amount`, `date`, `note`, `dir` (đầu tư: `in` rót vốn, `out` rút vốn) |
+| `m-YYYY-MM` | `{tx: [...]}` giao dịch của tháng: `type` income/expense/invest/repay, `cat`, `amount`, `date`, `note`, `dir` (đầu tư: `in` rót vốn, `out` rút vốn, `loss` đầu tư lỗ) |
 | `f-YYYY-MM`, `debts` | (bản cũ) kế hoạch dòng tiền theo tháng và công nợ phải thu: **đã bỏ khỏi app**, không dùng cho báo cáo |
 | `commissions` | quản lý dòng tiền hoa hồng theo căn: `{code, group (ngoai / banhang / quanly), batch, total, receivedBefore, amount (số chưa nhận lúc nhập), expected (ngày dự kiến nhận), note}`; khoản thu hoa hồng gắn căn bằng `comm`, hoặc ghi mã căn tự do ở `unit` |
 | `loans` | dư nợ phải trả: mỗi khoản vay `{name, amount (dư nợ ban đầu), date (ngày ghi nhận), note}`; giao dịch trả nợ gắn khoản vay bằng `loan` |
@@ -57,8 +57,9 @@ node scripts/html_to_pdf.js hoa-hong.html hoa-hong.pdf
 Quy tắc tính (giống app, script đã làm sẵn; nhắc ở đây để giải thích khi người dùng hỏi):
 - **Vốn có sẵn / Số dư đầu kỳ** (`cat: vonsan`) cộng vào tiền mặt nhưng **không phải thu nhập**, nên không làm sai tỷ lệ tiết kiệm.
 - Rót vốn đầu tư làm tiền mặt giảm, rút vốn làm tiền mặt tăng; cả hai không phải thu / chi.
+- **Đầu tư lỗ** (`type: invest`, `dir: loss`) làm giảm vốn đang đầu tư và tổng tài sản, **không** đổi tiền mặt và **không** tính là chi tiêu hay hạn mức tháng.
 - **Trả nợ** (`type: repay`: trả nợ ngân hàng, lãi vay, thẻ tín dụng / trả góp, nợ cá nhân, nợ khác) làm tiền mặt giảm nhưng **không tính là chi tiêu**, để khoản trả lớn không làm sai chi tiêu và chi trung bình / ngày.
-- Tổng tài sản = thu nhập + vốn có sẵn − chi tiêu − trả nợ. Tiền mặt = tổng tài sản − đầu tư ròng.
+- Tổng tài sản = thu nhập + vốn có sẵn − chi tiêu − trả nợ − đầu tư lỗ. Tiền mặt = tổng tài sản − phần đang đầu tư (rót − rút − lỗ).
 - **Hoa hồng đã tới hạn nhận** theo tiến độ khách hàng thanh toán: mỗi căn có `sched` (`dot1`: KH 30% → 50% HH, 50% → 90%, 70% → 100%; `dot2`: KH 15% → 50%, 25% → 70%, 45% → 95%, 70% → 100%; `none`: ngoài công ty) và `steps` (các mốc đã tích, kèm ngày). Tới hạn = tổng HH × % của mốc cao nhất đã tích; **tới hạn chưa nhận** = tới hạn − đã nhận. Bán hàng Đợt 1 và Quản lý Đợt 1 dùng `dot1`; Đợt 2 dùng `dot2`.
 - **Hoa hồng chưa nhận** của một căn = `amount` − các khoản thu gắn với căn đó (`comm`). Tiền chưa về **không** tính vào thu nhập hay tiền mặt. Thu nhập có riêng mục **Hoa hồng quản lý** (`hhquanly`) bên cạnh Hoa hồng từ bán hàng (`hoahong`).
 - **Dư nợ phải trả** của một khoản vay = dư nợ ban đầu − các khoản trả nợ gắn với khoản đó (không phụ thuộc ngày ghi nhận), **trừ lãi vay** (`tr_laivay` không làm giảm nợ gốc). Tài sản ròng = tổng tài sản − tổng dư nợ.
