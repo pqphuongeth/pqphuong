@@ -171,7 +171,9 @@
   const nf = new Intl.NumberFormat('vi-VN');
   const money = n => nf.format(Math.round(n)) + ' ₫';
   // Đầu tư: dir 'in' = rót vốn (tiền mặt giảm), 'out' = rút vốn (tiền mặt tăng)
+  // 'loss' = ghi nhận lỗ: giảm phần vốn đang đầu tư và tổng tài sản, KHÔNG làm thay đổi tiền mặt, không tính là chi tiêu
   const isWithdraw = t => t.type === 'invest' && t.dir === 'out';
+  const isLoss = t => t.type === 'invest' && t.dir === 'loss';
   const txSigned = t => (t.type === 'income' || isWithdraw(t) ? '+' : '−') + money(t.amount);
   const shortMoney = n => {
     const a = Math.abs(n), s = n < 0 ? '-' : '';
@@ -202,11 +204,12 @@
   const parseAmount = s => Number(String(s).replace(/[^\d]/g, '')) || 0;
 
   function sumRange(startKey, endKey) {
-    let income = 0, expense = 0, invest = 0, capital = 0, repay = 0, count = 0;
-    const byCat = {};
+    let income = 0, expense = 0, invest = 0, capital = 0, repay = 0, loss = 0, count = 0;
+    const byCat = {}, lossByCat = {};
     for (const t of state.transactions) {
       if (t.date < startKey || t.date > endKey) continue;
       count++;
+      if (isLoss(t)) { loss += t.amount; lossByCat[t.cat] = (lossByCat[t.cat] || 0) + t.amount; continue; }
       const amt = isWithdraw(t) ? -t.amount : t.amount;
       if (isCapital(t)) capital += amt;
       else if (t.type === 'income') income += amt;
@@ -216,8 +219,9 @@
       byCat[t.cat] = (byCat[t.cat] || 0) + amt;
     }
     // income: thu nhập thật (không gồm vốn có sẵn); saving: thu − chi (tính tỷ lệ tiết kiệm)
-    // net: tài sản đang nắm giữ (thu + vốn có sẵn − chi − trả nợ); cash: tiền mặt còn lại sau khi đầu tư và trả nợ
-    return { income, expense, invest, capital, repay, saving: income - expense, net: income + capital - expense - repay, cash: income + capital - expense - invest - repay, count, byCat };
+    // invest: rót − rút trong kỳ; loss: lỗ đầu tư đã ghi nhận; hold: vốn còn đang đầu tư (rót − rút − lỗ)
+    // net: tài sản đang nắm giữ (thu + vốn có sẵn − chi − trả nợ − lỗ đầu tư); cash: tiền mặt còn lại sau khi đầu tư và trả nợ
+    return { income, expense, invest, capital, repay, saving: income - expense, loss, hold: invest - loss, net: income + capital - expense - repay - loss, cash: income + capital - expense - invest - repay, count, byCat, lossByCat };
   }
 
   // ---------------- KỲ THỐNG KÊ ----------------
@@ -310,8 +314,8 @@
     const c = catOf(t.cat);
     return `<div class="tx" data-id="${t.id}">
       <div class="tx-ico" style="background:${c.color}22">${c.icon}</div>
-      <div class="tx-main"><div class="tx-cat">${esc(c.name)}${t.type === 'income' && t.comm && state.commissions && state.commissions[t.comm] ? ` <span class="tag income">← ${esc(commTag(state.commissions[t.comm]))}</span>` : t.type === 'income' && t.unit ? ` <span class="tag income">← ${esc(t.unit)}</span>` : ''}${t.type === 'repay' && t.loan && state.loans && state.loans[t.loan] ? ` <span class="tag repay">→ ${esc(loanName(state.loans[t.loan]))}</span>` : ''}${t.type === 'invest' ? ` <span class="tag ${t.dir === 'out' ? 'out' : ''}">${t.dir === 'out' ? 'Rút vốn' : 'Rót vốn'}</span>` : ''}</div><div class="tx-note">${esc(t.note) || '<span style="opacity:.6">Không có ghi chú</span>'}</div></div>
-      <div class="tx-amt ${t.type}">${txSigned(t)}</div>
+      <div class="tx-main"><div class="tx-cat">${esc(c.name)}${t.type === 'income' && t.comm && state.commissions && state.commissions[t.comm] ? ` <span class="tag income">← ${esc(commTag(state.commissions[t.comm]))}</span>` : t.type === 'income' && t.unit ? ` <span class="tag income">← ${esc(t.unit)}</span>` : ''}${t.type === 'repay' && t.loan && state.loans && state.loans[t.loan] ? ` <span class="tag repay">→ ${esc(loanName(state.loans[t.loan]))}</span>` : ''}${t.type === 'invest' ? ` <span class="tag ${t.dir === 'out' ? 'out' : t.dir === 'loss' ? 'loss' : ''}">${t.dir === 'out' ? 'Rút vốn' : t.dir === 'loss' ? 'Đầu tư lỗ' : 'Rót vốn'}</span>` : ''}</div><div class="tx-note">${esc(t.note) || '<span style="opacity:.6">Không có ghi chú</span>'}</div></div>
+      <div class="tx-amt ${isLoss(t) ? 'expense' : t.type}">${txSigned(t)}</div>
       <button class="tx-del" data-del="${t.id}" title="Xóa">🗑️</button>
     </div>`;
   }
@@ -411,7 +415,7 @@
 
     $('#dbBalance').textContent = money(all.net);
     const lt = loansTotal(), ct = commTotal();
-    $('#dbBalanceSub').textContent = `Tiền mặt ${money(all.cash)} • Đang đầu tư ${money(all.invest)}`
+    $('#dbBalanceSub').textContent = `Tiền mặt ${money(all.cash)} • Đang đầu tư ${money(all.hold)}`
       + (ct.remaining ? ` • Hoa hồng chưa nhận ${money(ct.remaining)}` : '')
       + (lt.count ? ` • Dư nợ phải trả ${money(lt.remaining)} • Tài sản ròng hiện tại ${money(all.net - lt.remaining)}` : '');
     $('#dbToday').textContent = money(todayS.expense);
@@ -470,15 +474,19 @@
 
   // Danh mục đầu tư tích lũy (tổng rót − tổng rút theo từng khoản)
   function renderPortfolio(all) {
-    $('#dbPortTotal').textContent = money(all.invest);
-    drawPie('dbPortPie', 'dbPortEmpty', all.byCat, INVEST_CATS);
+    const holdOf = Object.fromEntries(INVEST_CATS.map(c => [c.id, (all.byCat[c.id] || 0) - (all.lossByCat[c.id] || 0)]));
+    $('#dbPortTotal').textContent = money(all.hold);
+    drawPie('dbPortPie', 'dbPortEmpty', holdOf, INVEST_CATS);
     $('#dbPortTable').innerHTML = INVEST_CATS.map(c => {
-      const v = all.byCat[c.id] || 0, p = all.invest > 0 && v > 0 ? v / all.invest * 100 : 0;
+      const v = holdOf[c.id], p = all.hold > 0 && v > 0 ? v / all.hold * 100 : 0;
       return `<div class="cat-row"><div class="emoji">${c.icon}</div>
         <div><div class="name">${esc(c.name)} <small>${p.toFixed(1)}%</small></div>
         <div class="bar"><i style="width:${p}%;background:${c.color}"></i></div></div>
         <div class="val">${money(v)}</div></div>`;
-    }).join('');
+    }).join('') + (all.loss ? `<div class="cat-row"><div class="emoji">📉</div>
+        <div><div class="name">Đầu tư lỗ <small>${esc(INVEST_CATS.filter(c => all.lossByCat[c.id]).map(c => c.name).join(', '))}</small></div>
+        <div class="muted small">Đã ghi nhận, không tính là chi tiêu</div></div>
+        <div class="val expense-text">−${money(all.loss)}</div></div>` : '');
   }
 
   function budgetStatus(p) {
@@ -496,8 +504,8 @@
     sel.value = [...sel.options].some(o => o.value === prev) ? prev : 'all';
   }
   function totals(list) {
-    const r = { income: 0, expense: 0, invest: 0, capital: 0, repay: 0 };
-    list.forEach(t => { r[isCapital(t) ? 'capital' : t.type] += isWithdraw(t) ? -t.amount : t.amount; });
+    const r = { income: 0, expense: 0, invest: 0, capital: 0, repay: 0, loss: 0 };
+    list.forEach(t => { r[isLoss(t) ? 'loss' : isCapital(t) ? 'capital' : t.type] += isWithdraw(t) ? -t.amount : t.amount; });
     return r;
   }
   function renderTransactions() {
@@ -516,6 +524,7 @@
       (show('income') && tot.capital ? `<span class="pill">Vốn có sẵn: ${money(tot.capital)}</span>` : '') +
       (show('expense') ? `<span class="pill expense">Chi: ${money(tot.expense)}</span>` : '') +
       (show('invest') ? `<span class="pill invest">Đầu tư: ${money(tot.invest)}</span>` : '') +
+      (show('invest') && tot.loss ? `<span class="pill expense">Đầu tư lỗ: ${money(tot.loss)}</span>` : '') +
       (show('repay') ? `<span class="pill repay">Trả nợ: ${money(tot.repay)}</span>` : '') +
       (type === 'all' ? `<span class="pill">Tiền mặt còn lại: <b>${money(tot.income + tot.capital - tot.expense - tot.invest - tot.repay)}</b></span>` : '');
 
@@ -532,7 +541,7 @@
       const name = date === tk ? 'Hôm nay' : date === yk ? 'Hôm qua' : DOW[d.getDay()];
       const g = totals(items);
       html += `<div class="day-group"><div class="day-head"><span>${name}, ${dmy(d)}</span><span class="vals">
-        ${g.income + g.capital ? `<span class="income-text">+${money(g.income + g.capital)}</span>` : ''}${g.expense ? `<span class="expense-text">−${money(g.expense)}</span>` : ''}${g.repay ? `<span class="repay-text">Trả nợ ${money(g.repay)}</span>` : ''}${g.invest ? `<span class="invest-text">${g.invest > 0 ? `Đầu tư ${money(g.invest)}` : `Rút vốn +${money(-g.invest)}`}</span>` : ''}</span></div>
+        ${g.income + g.capital ? `<span class="income-text">+${money(g.income + g.capital)}</span>` : ''}${g.expense ? `<span class="expense-text">−${money(g.expense)}</span>` : ''}${g.repay ? `<span class="repay-text">Trả nợ ${money(g.repay)}</span>` : ''}${g.invest ? `<span class="invest-text">${g.invest > 0 ? `Đầu tư ${money(g.invest)}` : `Rút vốn +${money(-g.invest)}`}</span>` : ''}${g.loss ? `<span class="expense-text">Đầu tư lỗ ${money(g.loss)}</span>` : ''}</span></div>
         <div class="card flush"><div class="tx-list">${items.map(txRow).join('')}</div></div></div>`;
     }
     $('#txList').innerHTML = html;
@@ -559,6 +568,7 @@
       statCard('⬆️', 'ico-income', 'Tổng thu', money(cur.income), deltaInfo(cur.income, prev.income, true, pn)) +
       statCard('⬇️', 'ico-expense', 'Tổng chi', money(cur.expense), deltaInfo(cur.expense, prev.expense, false, pn)) +
       statCard('📊', 'ico-invest', 'Đầu tư (rót − rút)', money(cur.invest), deltaInfo(cur.invest, prev.invest, true, pn)) +
+      (cur.loss ? statCard('📉', 'ico-expense', 'Đầu tư lỗ', money(cur.loss), { cls: 'muted', text: 'Không tính vào chi tiêu' }) : '') +
       statCard('🏦', 'ico-repay', 'Trả nợ', money(cur.repay), deltaInfo(cur.repay, prev.repay, true, pn)) +
       statCard('💵', 'ico-primary', 'Tiền mặt còn lại', money(cur.cash), { cls: cur.cash >= 0 ? 'up-good' : 'up-bad', text: cur.income ? `Tiết kiệm & đầu tư ${rate.toFixed(1)}% thu nhập` : `${cur.count} giao dịch` }) +
       (days > 1
@@ -1205,25 +1215,27 @@
         ['Tiền mặt còn lại (thu + vốn có sẵn − chi − đầu tư − trả nợ)', { t: 'n', v: r.cash, f: 'B6+B7-B8-B9-B10', z: MONEY_FMT }],
         ['Tỷ lệ tiết kiệm & đầu tư', { t: 'n', v: r.income ? r.saving / r.income : 0, f: 'IF(B6=0,0,B11/B6)', z: '0.0%' }],
         ['Số giao dịch', r.count],
+        ['Đầu tư lỗ ghi nhận trong kỳ (không tính là chi tiêu)', xm(r.loss)],
         [],
         [`LŨY KẾ ĐẾN ${dmy(parseKey(toKey))}`, 'Số tiền (₫)'],
-        ['Tổng tài sản đang nắm giữ (thu + vốn có sẵn − chi − trả nợ)', xm(acc.net)],
+        ['Tổng tài sản đang nắm giữ (thu + vốn có sẵn − chi − trả nợ − đầu tư lỗ)', xm(acc.net)],
         ['Tiền mặt', xm(acc.cash)],
-        ['Đang đầu tư', xm(acc.invest)],
+        ['Đang đầu tư', xm(acc.hold)],
+        ['Đầu tư lỗ lũy kế', xm(acc.loss)],
       ], [40, 22]));
     }
 
     if (sheetIds.includes('tx')) {
-      const rows = [['Ngày', 'Loại', 'Hạng mục', 'Tiền vào (₫) (thu nhập, vốn có sẵn)', 'Chi tiêu (₫)', 'Đầu tư (₫) (+rót / −rút)', 'Trả nợ (₫)', 'Ghi chú']];
+      const rows = [['Ngày', 'Loại', 'Hạng mục', 'Tiền vào (₫) (thu nhập, vốn có sẵn)', 'Chi tiêu (₫)', 'Đầu tư (₫) (+rót / −rút)', 'Trả nợ (₫)', 'Đầu tư lỗ (₫)', 'Ghi chú']];
       for (const x of txs) {
-        const c = catOf(x.cat), type = isCapital(x) ? 'Vốn có sẵn' : TYPE_NAMES[x.type] + (x.type === 'invest' ? (x.dir === 'out' ? ' – Rút vốn' : ' – Rót vốn') : '');
+        const c = catOf(x.cat), type = isCapital(x) ? 'Vốn có sẵn' : TYPE_NAMES[x.type] + (x.type === 'invest' ? (x.dir === 'out' ? ' – Rút vốn' : x.dir === 'loss' ? ' – Lỗ' : ' – Rót vốn') : '');
         rows.push([xdate(x.date), type, c.name, x.type === 'income' ? xm(x.amount) : '', x.type === 'expense' ? xm(x.amount) : '',
-          x.type === 'invest' ? xm(isWithdraw(x) ? -x.amount : x.amount) : '', x.type === 'repay' ? xm(x.amount) : '',
+          x.type === 'invest' && !isLoss(x) ? xm(isWithdraw(x) ? -x.amount : x.amount) : '', x.type === 'repay' ? xm(x.amount) : '', isLoss(x) ? xm(x.amount) : '',
           [x.note, x.comm && state.commissions && state.commissions[x.comm] ? `[${commTag(state.commissions[x.comm])}]` : x.unit ? `[${x.unit}]` : ''].filter(Boolean).join(' ')]);
       }
       const last = rows.length;
-      rows.push(['TỔNG CỘNG', `${txs.length} giao dịch`, '', xsum('D', 2, last, r.income + r.capital), xsum('E', 2, last, r.expense), xsum('F', 2, last, r.invest), xsum('G', 2, last, r.repay), '']);
-      add('tx', xSheet(rows, [12, 20, 34, 16, 16, 22, 16, 44], [0, last - 1]));
+      rows.push(['TỔNG CỘNG', `${txs.length} giao dịch`, '', xsum('D', 2, last, r.income + r.capital), xsum('E', 2, last, r.expense), xsum('F', 2, last, r.invest), xsum('G', 2, last, r.repay), xsum('H', 2, last, r.loss), '']);
+      add('tx', xSheet(rows, [12, 20, 34, 16, 16, 22, 16, 16, 44], [0, last - 1]));
     }
 
     if (sheetIds.includes('cat')) {
@@ -1238,6 +1250,7 @@
         rows.push([`Tổng ${TYPE_NAMES[type].toLowerCase()}`, '', xsum('C', start, rows.length, total), '', '', '']);
         rows.push([]);
       }
+      INVEST_CATS.filter(c => r.lossByCat[c.id]).forEach(c => rows.push(['Đầu tư lỗ', c.name, xm(r.lossByCat[c.id]), '', '', 'Không tính là chi tiêu']));
       if (r.capital) rows.push(['Vốn có sẵn', CAPITAL_CAT.name, xm(r.capital), '', counts[CAPITAL_CAT.id] || 0, 'Không tính là thu nhập']);
       add('cat', xSheet(rows, [12, 36, 18, 10, 13, 44]));
     }
@@ -1386,7 +1399,7 @@
     mCat = tx ? tx.cat : (preset ? preset.cat : null);
     mComm = tx ? (tx.comm || (tx.unit ? '__other' : '')) : (preset && preset.comm ? preset.comm : '');
     mUnit = tx ? (tx.unit || '') : '';
-    mDir = tx && tx.dir === 'out' ? 'out' : 'in';
+    mDir = tx && ['out', 'loss'].includes(tx.dir) ? tx.dir : 'in';
     // Khoản trả nợ mới: nếu chỉ có một khoản nợ còn dư thì chọn sẵn
     const open = loanList().filter(l => loanInfo(l).remaining > 0);
     mLoan = tx ? (tx.loan || '') : (open.length === 1 ? open[0].id : '');
@@ -1457,7 +1470,7 @@
       toast('✅ Đã cập nhật giao dịch');
     } else {
       state.transactions.push({ id: uid(), createdAt: Date.now(), ...data });
-      toast(`✅ Đã thêm ${{ income: 'khoản thu', expense: 'khoản chi', invest: mDir === 'out' ? 'khoản rút vốn' : 'khoản đầu tư', repay: 'khoản trả nợ' }[mType]} ${money(amount)}`);
+      toast(`✅ Đã thêm ${{ income: 'khoản thu', expense: 'khoản chi', invest: mDir === 'out' ? 'khoản rút vốn' : mDir === 'loss' ? 'khoản đầu tư lỗ' : 'khoản đầu tư', repay: 'khoản trả nợ' }[mType]} ${money(amount)}`);
     }
     save(); closeModal(); renderCurrent();
     if (mType === 'expense') checkBudgetAfterSave(data);
@@ -1610,7 +1623,7 @@
           const d = JSON.parse(reader.result);
           if (!Array.isArray(d.transactions)) throw new Error();
           const valid = d.transactions.map(t => (t ? migrateTx(t) : t)).filter(t => t && CATS_BY_TYPE[t.type] && CATS_BY_TYPE[t.type].some(c => c.id === t.cat) && /^\d{4}-\d{2}-\d{2}$/.test(t.date) && Number(t.amount) > 0)
-            .map(t => ({ id: String(t.id || uid()), type: t.type, cat: t.cat, amount: Number(t.amount), date: t.date, note: String(t.note || '').slice(0, 120), createdAt: Number(t.createdAt) || Date.now(), ...(t.type === 'invest' ? { dir: t.dir === 'out' ? 'out' : 'in' } : {}), ...(t.type === 'repay' && typeof t.loan === 'string' ? { loan: t.loan } : {}), ...(t.type === 'income' && typeof t.comm === 'string' ? { comm: t.comm } : {}), ...(t.type === 'income' && typeof t.unit === 'string' ? { unit: t.unit.slice(0, 60) } : {}) }));
+            .map(t => ({ id: String(t.id || uid()), type: t.type, cat: t.cat, amount: Number(t.amount), date: t.date, note: String(t.note || '').slice(0, 120), createdAt: Number(t.createdAt) || Date.now(), ...(t.type === 'invest' ? { dir: ['out', 'loss'].includes(t.dir) ? t.dir : 'in' } : {}), ...(t.type === 'repay' && typeof t.loan === 'string' ? { loan: t.loan } : {}), ...(t.type === 'income' && typeof t.comm === 'string' ? { comm: t.comm } : {}), ...(t.type === 'income' && typeof t.unit === 'string' ? { unit: t.unit.slice(0, 60) } : {}) }));
           e.target.value = '';
           if (!await askConfirm(`Khôi phục ${valid.length} giao dịch? Dữ liệu hiện tại sẽ bị thay thế.`, 'Khôi phục')) return;
           state.transactions = valid;

@@ -43,10 +43,10 @@ Trả nợ làm giảm tiền mặt nhưng **không tính là chi tiêu**, nên 
 ### 5 khoản đầu tư
 Chứng khoán / Cổ phiếu · Cryptos · Vàng / Bạc · Bất động sản · Gửi tiết kiệm
 
-Mỗi giao dịch đầu tư là **Rót vốn** (chuyển tiền mặt vào đầu tư) hoặc **Rút vốn** (bán / tất toán về tiền mặt).
+Mỗi giao dịch đầu tư là **Rót vốn** (chuyển tiền mặt vào đầu tư) **Rút vốn** (bán / tất toán về tiền mặt) hoặc **Đầu tư lỗ** (giảm vốn đang đầu tư, không đổi tiền mặt, không tính là chi tiêu).
 Đầu tư không bị tính là chi tiêu: tiền chỉ chuyển từ *tiền mặt* sang *tài sản đầu tư*.
-- Tổng tài sản = Tổng thu + vốn có sẵn − Tổng chi − Trả nợ
-- Tiền mặt = Tổng tài sản − (Rót vốn − Rút vốn)
+- Tổng tài sản = Tổng thu + vốn có sẵn − Tổng chi − Trả nợ − Đầu tư lỗ
+- Tiền mặt = Tổng tài sản − (Rót vốn − Rút vốn − Đầu tư lỗ)
 - Lãi/cổ tức nhận được ghi ở khoản thu "Lãi đầu tư / Cổ tức" hoặc "Lãi tiết kiệm"
 
 ## Cấu trúc

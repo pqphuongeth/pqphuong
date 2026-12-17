@@ -18,7 +18,7 @@ Quy tắc tính (giống app):
   - Thu nhập không gồm hạng mục 'vonsan' (Vốn có sẵn / Số dư đầu kỳ).
   - Đầu tư: dir 'in' = rót vốn (tiền mặt giảm), dir 'out' = rút vốn (tiền mặt tăng).
   - Trả nợ (type 'repay') làm giảm tiền mặt nhưng KHÔNG tính là chi tiêu.
-  - Tổng tài sản = thu nhập + vốn có sẵn − chi tiêu − trả nợ; tiền mặt = tổng tài sản − đầu tư ròng.
+  - Tổng tài sản = thu nhập + vốn có sẵn − chi tiêu − trả nợ − đầu tư lỗ; tiền mặt = tổng tài sản − phần đang đầu tư.
   - Hoa hồng chưa nhận KHÔNG tính vào thu nhập, tiền mặt hay tài sản cho tới khi nhận.
 """
 import argparse, datetime, html, json, pathlib, sys
@@ -139,7 +139,7 @@ def comm_status(tx, upto):
 
 def flows(tx, a, b):
     """Tổng hợp giao dịch có ngày trong [a, b]."""
-    r = dict(income=0, capital=0, expense=0, repay=0, inv_in=0, inv_out=0, count=0, by_exp={}, by_inc={}, by_rep={}, items=[])
+    r = dict(income=0, capital=0, expense=0, repay=0, inv_in=0, inv_out=0, loss=0, count=0, by_exp={}, by_inc={}, by_rep={}, items=[])
     for t in tx:
         if not (a <= t['date'] <= b): continue
         r['count'] += 1; r['items'].append(t); amt = t['amount']
@@ -151,7 +151,7 @@ def flows(tx, a, b):
         elif t['type'] == 'repay':
             r['repay'] += amt; r['by_rep'][t['cat']] = r['by_rep'].get(t['cat'], 0) + amt
         elif t['type'] == 'invest':
-            r['inv_out' if t.get('dir') == 'out' else 'inv_in'] += amt
+            r[{'out': 'inv_out', 'loss': 'loss'}.get(t.get('dir'), 'inv_in')] += amt   # loss: lỗ đầu tư, không đổi tiền mặt
     r['invest'] = r['inv_in'] - r['inv_out']
     r['saving'] = r['income'] - r['expense']
     r['cash'] = r['income'] + r['capital'] - r['expense'] - r['invest'] - r['repay']
@@ -164,8 +164,8 @@ def position(tx, upto):
     port = {}
     for t in tx:
         if t['type'] == 'invest' and t['date'] <= upto:
-            port[t['cat']] = port.get(t['cat'], 0) + (-t['amount'] if t.get('dir') == 'out' else t['amount'])
-    return dict(assets=r['income'] + r['capital'] - r['expense'] - r['repay'], cash=r['cash'], invest=r['invest'],
+            port[t['cat']] = port.get(t['cat'], 0) + (-t['amount'] if t.get('dir') in ('out', 'loss') else t['amount'])
+    return dict(assets=r['income'] + r['capital'] - r['expense'] - r['repay'] - r['loss'], cash=r['cash'], invest=r['invest'] - r['loss'], loss=r['loss'],
                 port={k: v for k, v in port.items() if v})
 
 
@@ -264,6 +264,7 @@ def text_day(tx, forecast, debts, budgets, day):
         for t in cap:
             if t['type'] == 'income': L.append(f"  • Vốn có sẵn +{vnd(t['amount'])}{note(t)}")
             elif t.get('dir') == 'out': L.append(f"  • Rút vốn {cat_name(t['cat'])} +{vnd(t['amount'])}{note(t)}")
+            elif t.get('dir') == 'loss': L.append(f"  • Đầu tư lỗ {cat_name(t['cat'])} {vnd(t['amount'])} (tiền mặt không đổi){note(t)}")
             else: L.append(f"  • Rót vốn {cat_name(t['cat'])} −{vnd(t['amount'])}{note(t)}")
     exp = [t for t in r['items'] if t['type'] == 'expense']
     L.append(f"📤 Tổng chi: {vnd(r['expense'])} ({len(exp)} khoản)")
@@ -320,6 +321,7 @@ def text_period(mode, tx, forecast, debts, budgets, day, url=None):
     if bl: L.append(bl)
     if r['repay']: L.append(f"🏦 Trả nợ: {vnd(r['repay'])}{delta(r['repay'], p['repay'])} (không tính chi tiêu)")
     if r['inv_in'] or r['inv_out']: L.append(f"📊 Đầu tư: rót {tr(r['inv_in'])} · rút {tr(r['inv_out'])}")
+    if r['loss']: L.append(f"📉 Đầu tư lỗ: {vnd(r['loss'])} (không tính chi tiêu)")
     L.append(f"💰 Tổng tài sản {vnd(pos['assets'])} · tiền mặt {vnd(pos['cash'])}")
     open_debt = sum(l['amount'] for l in debts.values() if l.get('amount') and not l.get('done'))
     if open_debt: L.append(f"🧾 Công nợ chưa thu: {vnd(open_debt)}")
@@ -392,6 +394,7 @@ def page(mode, tx, forecast, debts, budgets, notes, day, css):
     if r['invest'] < 0: moves.append(f"rút đầu tư ròng {vnd(-r['invest'])}")
     pts.append(f"Tiền mặt cuối kỳ còn <b>{vnd(pos['cash'])}</b> (đầu kỳ {vnd(start_cash)})"
                + (f"; ngoài chi tiêu, tiền đã dùng để {' và '.join(moves)}." if moves else '.'))
+    if r['loss']: pts.append(f"Đầu tư lỗ ghi nhận trong kỳ <b class=neg>{vnd(r['loss'])}</b>: làm giảm tổng tài sản, không tính vào chi tiêu và không đổi tiền mặt.")
     dues = sorted([x for x in cs if x['due_left']], key=lambda x: -x['due_left'])
     if cs:
         pts.append(f"Hoa hồng <b>đã tới hạn nhưng chưa nhận: {vnd(due)}</b> ở {len(dues)} căn/khoản"
@@ -443,6 +446,7 @@ def page(mode, tx, forecast, debts, budgets, notes, day, css):
     # ---- 3. Tài sản và nợ ----
     port_rows = ''.join(f'<tr class="sub"><td>{e(cat_name(c))}</td><td class="r num">{num(v)}</td></tr>'
                         for c, v in sorted(pos['port'].items(), key=lambda kv: -kv[1]))
+    loss_row = f'<tr class="sub"><td>Đầu tư lỗ đã ghi nhận (đã trừ)</td><td class="r num neg">{num(pos["loss"])}</td></tr>' if pos['loss'] else ''
     loan_rows = ''.join(f'<tr><td>{e(x["name"])}<small class="muted block">ban đầu {num(x["principal"])} · đã trả gốc {num(x["paid"])}'
                         f'{(" · lãi " + num(x["interest"])) if x["interest"] else ""}</small>{bar(x["paid"], x["principal"], "pos")}</td>'
                         f'<td class="r num">{num(x["remaining"])}</td></tr>' for x in ls)
@@ -482,10 +486,11 @@ def page(mode, tx, forecast, debts, budgets, notes, day, css):
     # ---- Phụ lục: giao dịch nhóm theo loại, có cộng nhóm ----
     def kind(t):
         if t['type'] == 'income': return 'Vốn có sẵn' if t['cat'] in CAPITAL else 'Thu nhập'
+        if t.get('dir') == 'loss' and t['type'] == 'invest': return 'Đầu tư lỗ'
         return {'expense': 'Chi tiêu', 'repay': 'Trả nợ', 'invest': 'Đầu tư'}[t['type']]
     def sign(t): return ('+' if t.get('dir') == 'out' else '−') if t['type'] == 'invest' else ''
     appx = ''
-    for k in ('Thu nhập', 'Vốn có sẵn', 'Đầu tư', 'Trả nợ', 'Chi tiêu'):
+    for k in ('Thu nhập', 'Vốn có sẵn', 'Đầu tư', 'Đầu tư lỗ', 'Trả nợ', 'Chi tiêu'):
         its = [t for t in r['items'] if kind(t) == k]
         if not its: continue
         tot = sum(-t['amount'] if sign(t) == '+' else t['amount'] for t in its)
@@ -538,7 +543,7 @@ def page(mode, tx, forecast, debts, budgets, notes, day, css):
     out.append(sec(3, 'Tài sản và nợ', f'''<div class="grid2">
   <div class="card"><h3>Tài sản đang có</h3><table class="t"><tbody>
     <tr><td>Tiền mặt</td><td class="r num">{num(pos['cash'])}</td></tr>
-    <tr><td>Đang đầu tư</td><td class="r num">{num(pos['invest'])}</td></tr>{port_rows}
+    <tr><td>Đang đầu tư</td><td class="r num">{num(pos['invest'])}</td></tr>{port_rows}{loss_row}
   </tbody><tfoot><tr><td>Tổng tài sản (A)</td><td class="r num">{num(pos['assets'])}</td></tr></tfoot></table></div>
   <div class="card"><h3>Nợ phải trả</h3><table class="t"><tbody>{loan_rows or '<tr><td class="muted">Không có khoản nợ.</td><td></td></tr>'}</tbody>
     <tfoot><tr><td>Tổng dư nợ (B)</td><td class="r num">{num(debt)}</td></tr></tfoot></table></div>
@@ -563,7 +568,7 @@ def page(mode, tx, forecast, debts, budgets, notes, day, css):
     out.append(f'''<section class="appendix"><h2><span class="sn">PL</span>Phụ lục: giao dịch trong kỳ</h2>
 <div class="card"><table class="t compact"><thead><tr><th>Ngày</th><th>Hạng mục</th><th>Ghi chú</th><th class="r">Số tiền</th></tr></thead>
 <tbody>{appx or '<tr><td colspan="4" class="muted">Chưa có giao dịch.</td></tr>'}</tbody></table></div></section>
-<footer>Lập từ dữ liệu app Sổ Thu Chi, số liệu chốt ngày {dmy(b)}. Tổng tài sản = thu nhập + vốn có sẵn − chi tiêu − trả nợ; tiền mặt = tổng tài sản − phần đang đầu tư; tài sản ròng = tổng tài sản − dư nợ.</footer>
+<footer>Lập từ dữ liệu app Sổ Thu Chi, số liệu chốt ngày {dmy(b)}. Tổng tài sản = thu nhập + vốn có sẵn − chi tiêu − trả nợ − đầu tư lỗ; tiền mặt = tổng tài sản − phần đang đầu tư; tài sản ròng = tổng tài sản − dư nợ.</footer>
 </div>
 ''')
     return '\n'.join(out)
